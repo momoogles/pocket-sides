@@ -15,6 +15,13 @@ import { turnsForBlocks } from "../../shared/scriptTurns";
 import type { PracticeScreenContext } from "./context";
 import styles from "./styles.module.css";
 
+const practiceListLabel = "練習シーン一覧に戻る";
+const nextTargetLabel = "次の練習シーン";
+const listIcon = "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01";
+const previousIcon = "m12 19-7-7 7-7M5 12h14";
+const repeatIcon = "M3 3v6h6M3 9l3-3a8.49 8.49 0 1 1 0 12";
+const nextIcon = "m12 5 7 7-7 7M19 12H5";
+
 export interface PracticeScreenView {
   roleLabel: string;
   sceneLabel: string;
@@ -123,12 +130,28 @@ function renderPractice(view: PracticeScreenView | null): string {
       }
       <p class="${styles.keyboardHelp}">キー操作：← 前の練習シーン　→ 確認／次の練習シーン　R もう一度</p>
       <nav class="${styles.navigation}" aria-label="練習の操作">
-        <button class="secondary-button" data-action="back-to-appearances">練習シーン一覧に戻る</button>
-        <button class="secondary-button" data-action="previous-target" ${view.currentTargetIndex === 0 ? "disabled" : ""}>前の練習シーン</button>
-        <button class="secondary-button" data-action="repeat-target">同じ練習シーンをもう一度</button>
-        <button class="primary-button" data-action="next-target" ${!view.revealed ? "disabled" : ""}>${isLastTarget ? "練習シーン一覧に戻る" : "次の練習シーン"}</button>
+        ${renderNavigationButton("back-to-appearances", practiceListLabel, listIcon)}
+        ${renderNavigationButton("previous-target", "前の練習シーン", previousIcon, view.currentTargetIndex === 0)}
+        ${renderNavigationButton("repeat-target", "同じ練習シーンをもう一度", repeatIcon)}
+        ${renderNavigationButton("next-target", isLastTarget ? practiceListLabel : nextTargetLabel, isLastTarget ? listIcon : nextIcon, !view.revealed)}
       </nav>
     </main>`;
+}
+
+function renderNavigationButton(
+  action:
+    | "back-to-appearances"
+    | "previous-target"
+    | "repeat-target"
+    | "next-target",
+  label: string,
+  iconPath: string,
+  disabled = false,
+): string {
+  return `<button class="${action === "next-target" ? "primary-button" : "secondary-button"}" data-action="${action}" aria-label="${label}" ${disabled ? "disabled" : ""}>
+    <svg class="${styles.navigationIcon}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPath}" /></svg>
+    <span class="${styles.navigationLabel}">${label}</span>
+  </button>`;
 }
 
 function renderSourceCard(view: PracticeScreenView): string {
@@ -200,6 +223,7 @@ export function refreshPracticeDisplay(context: PracticeScreenContext): void {
       currentRange,
       allBlocks,
       speakerTurns,
+      root.pdfWorkspace.practice.currentTargetIndex + 1 >= targets.length,
     );
   }
 }
@@ -239,7 +263,13 @@ function buildPracticeView(
     rangeEndLabel: positionAt(allBlocks, range.end),
     contextHtml,
     answerHtml: context.revealed
-      ? renderAnswer(target, range, allBlocks, speakerTurns)
+      ? renderAnswer(
+          target,
+          range,
+          allBlocks,
+          speakerTurns,
+          root.pdfWorkspace.practice.currentTargetIndex + 1 >= targets.length,
+        )
       : "",
     revealed: context.revealed,
     glyphCorrectionsExist: Object.values(
@@ -263,6 +293,7 @@ export function renderAnswer(
   range: PracticeRange,
   allBlocks: SourceBlock[],
   speakerTurns: SpeakerTurn[],
+  isLastTarget: boolean,
 ): string {
   const own = renderBlockRange(
     allBlocks,
@@ -282,6 +313,7 @@ export function renderAnswer(
       : "";
   return `
     <section class="${styles.answerSection} ${styles.ownSpeechSection}"><div class="${styles.answerSectionHeading}"><div><span class="small-label">原文</span><h2>自分のセリフ</h2></div></div><div class="${styles.scriptStream}">${own}</div></section>
+    <div class="${styles.answerNavigation}"><button class="primary-button" data-action="next-target">${isLastTarget ? practiceListLabel : nextTargetLabel}</button></div>
     ${next}
     ${extra}`;
 }
